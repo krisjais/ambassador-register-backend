@@ -447,4 +447,69 @@ describe('Campus Ambassador Portal — Full Workflow & Security Tests', () => {
     expect(csvRes.text).toContain('T-Shirt Size');
     expect(csvRes.text).toContain('Priya Nair');
   });
+
+  it('allows super_admin to delete registrations while blocking reviewer role', async () => {
+    const regRes = await request(app)
+      .post('/api/registrations')
+      .send({
+        fullName: 'Karan Verma',
+        email: 'karan@college.edu',
+        phone: '9822012345',
+        city: 'Pune',
+        collegeName: 'COEP Pune',
+        courseDegree: 'B.Tech',
+        yearOfStudy: 'Third Year',
+        agreedToTerms: true,
+        consentedToDataProcessing: true,
+      })
+      .expect(201);
+
+    const applicationId = regRes.body.data.applicationId as string;
+
+    const reviewerLogin = await request(app)
+      .post('/api/auth/login')
+      .send({
+        email: 'reviewer@meridiansummit.org',
+        password: 'MeridianReview!2026',
+      })
+      .expect(200);
+    const reviewerToken = reviewerLogin.body.data.token as string;
+
+    await request(app)
+      .delete(`/api/admin/applications/${applicationId}`)
+      .set('Authorization', `Bearer ${reviewerToken}`)
+      .expect(403);
+
+    const adminLogin = await request(app)
+      .post('/api/auth/login')
+      .send({
+        email: 'admin@meridiansummit.org',
+        password: 'MeridianAdmin!2026',
+      })
+      .expect(200);
+    const adminToken = adminLogin.body.data.token as string;
+
+    const delRes = await request(app)
+      .delete(`/api/admin/applications/${applicationId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(delRes.body.data.deletedId).toBe(applicationId);
+
+    const afterDeleteRes = await request(app)
+      .delete(`/api/admin/applications/${applicationId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(404);
+    expect(afterDeleteRes.body.error.code).toBe('APPLICATION_NOT_FOUND');
+
+    const auditRes = await request(app)
+      .get('/api/admin/audit-logs')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(
+      auditRes.body.data.items.some(
+        (entry: { action: string; targetId: string }) =>
+          entry.action === 'APPLICATION_DELETED' && entry.targetId === applicationId
+      )
+    ).toBe(true);
+  });
 });

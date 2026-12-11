@@ -188,6 +188,45 @@ router.get('/applications/:id', async (req, res, next) => {
   }
 });
 
+router.delete(
+  '/applications/:id',
+  requireRole(['super_admin']),
+  async (req, res, next) => {
+    try {
+      const idOrCode = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      const application = await findApplicationByIdOrCode(idOrCode).lean();
+      if (!application) {
+        throw new AppError(404, 'Application not found', 'APPLICATION_NOT_FOUND');
+      }
+
+      await Application.deleteOne({ _id: application._id });
+
+      await recordAuditLog({
+        req,
+        actorId: req.admin!.id,
+        actorEmail: req.admin!.email,
+        actorRole: req.admin!.role,
+        action: 'APPLICATION_DELETED',
+        targetType: 'Application',
+        targetId: application.applicationId,
+        details: {
+          fullName: application.fullName || null,
+          email: application.email || null,
+        },
+      });
+
+      res.json({
+        success: true,
+        data: {
+          deletedId: application.applicationId,
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 router.get(
   '/export',
   requireRole(['super_admin', 'reviewer']),
