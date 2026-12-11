@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { YEAR_OF_STUDY_OPTIONS } from '../models/Application';
+import { YEAR_OF_STUDY_OPTIONS, YearOfStudy } from '../models/Application';
 import { normalizePhone, sanitizeRichText, sanitizeString } from '../utils/sanitize';
 
 export const FORBIDDEN_REGISTRATION_FIELDS = [
@@ -83,25 +83,28 @@ export const registrationInputSchema = z
           .min(2, 'Course or degree is required')
           .max(140, 'Course or degree must be 140 characters or fewer')
       ),
-    yearOfStudy: z.enum(YEAR_OF_STUDY_OPTIONS, {
-      errorMap: () => ({ message: 'Please select a valid current year of study' }),
-    }),
+    yearOfStudy: z
+      .string()
+      .refine(
+        (val): val is YearOfStudy =>
+          (YEAR_OF_STUDY_OPTIONS as readonly string[]).includes(val),
+        'Please select a valid current year of study'
+      ),
     linkedinUrl: linkedinUrlSchema,
     approachedBy: z
       .string()
       .transform(sanitizeString)
       .pipe(z.string().max(120, 'Approached by must be 120 characters or fewer'))
       .optional(),
-    agreedToTerms: z.literal(true, {
-      errorMap: () => ({
-        message: 'You must agree to the Terms and Conditions',
-      }),
-    }),
-    consentedToDataProcessing: z.literal(true, {
-      errorMap: () => ({
-        message: 'You must consent to processing your registration information',
-      }),
-    }),
+    agreedToTerms: z
+      .boolean()
+      .refine((val) => val === true, 'You must agree to the Terms and Conditions'),
+    consentedToDataProcessing: z
+      .boolean()
+      .refine(
+        (val) => val === true,
+        'You must consent to processing your registration information'
+      ),
     source: z.enum(['qr', 'referral', 'direct']).optional(),
     utmSource: z
       .string()

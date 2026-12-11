@@ -66,7 +66,7 @@ describe('Campus Ambassador Portal — Full Workflow & Security Tests', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
     expect(qrPreviewRes.body.data.targetUrl).toBe(
-      `${env.publicAppUrl}/register?source=qr&utm_source=qr&utm_medium=banner&utm_campaign=engineering_quad`
+      `${env.publicAppUrl}/?source=qr&utm_source=qr&utm_medium=banner&utm_campaign=engineering_quad`
     );
     expect(qrPreviewRes.body.data.targetUrl).not.toContain('localhost');
     expect(qrPreviewRes.body.data.svg).toContain('<svg');

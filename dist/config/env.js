@@ -22,10 +22,10 @@ const envSchema = zod_1.z.object({
     PUBLIC_APP_URL: zod_1.z
         .string()
         .url()
-        .default('https://ambassadors.meridiansummit.org'),
+        .default('https://ambassador.nexcoreinstitute.org'),
     CORS_ORIGIN: zod_1.z
         .string()
-        .default('http://localhost:3000,https://ambassadors.meridiansummit.org'),
+        .default('http://localhost:3000,https://ambassador.nexcoreinstitute.org,https://ambassador-register-frontend.vercel.app'),
 });
 const parsed = envSchema.safeParse(process.env);
 if (!parsed.success) {

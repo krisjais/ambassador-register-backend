@@ -1,10 +1,9 @@
 import ExcelJS from 'exceljs';
 import { Router } from 'express';
-import { FilterQuery, Types } from 'mongoose';
+import { Types } from 'mongoose';
 import { requireAdminAuth, requireRole } from '../middleware/auth';
 import {
   Application,
-  IApplication,
   YEAR_OF_STUDY_OPTIONS,
 } from '../models/Application';
 import { AuditLog } from '../models/AuditLog';
@@ -27,8 +26,8 @@ function escapeRegex(input: string): string {
   return input.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function buildApplicationFilter(query: Record<string, unknown>): FilterQuery<IApplication> {
-  const filter: FilterQuery<IApplication> = {};
+function buildApplicationFilter(query: Record<string, unknown>): Record<string, unknown> {
+  const filter: Record<string, unknown> = {};
 
   if (
     typeof query.yearOfStudy === 'string' &&

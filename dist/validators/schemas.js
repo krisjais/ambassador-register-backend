@@ -75,25 +75,21 @@ exports.registrationInputSchema = zod_1.z
         .string()
         .min(2, 'Course or degree is required')
         .max(140, 'Course or degree must be 140 characters or fewer')),
-    yearOfStudy: zod_1.z.enum(Application_1.YEAR_OF_STUDY_OPTIONS, {
-        errorMap: () => ({ message: 'Please select a valid current year of study' }),
-    }),
+    yearOfStudy: zod_1.z
+        .string()
+        .refine((val) => Application_1.YEAR_OF_STUDY_OPTIONS.includes(val), 'Please select a valid current year of study'),
     linkedinUrl: linkedinUrlSchema,
     approachedBy: zod_1.z
         .string()
         .transform(sanitize_1.sanitizeString)
         .pipe(zod_1.z.string().max(120, 'Approached by must be 120 characters or fewer'))
         .optional(),
-    agreedToTerms: zod_1.z.literal(true, {
-        errorMap: () => ({
-            message: 'You must agree to the Terms and Conditions',
-        }),
-    }),
-    consentedToDataProcessing: zod_1.z.literal(true, {
-        errorMap: () => ({
-            message: 'You must consent to processing your registration information',
-        }),
-    }),
+    agreedToTerms: zod_1.z
+        .boolean()
+        .refine((val) => val === true, 'You must agree to the Terms and Conditions'),
+    consentedToDataProcessing: zod_1.z
+        .boolean()
+        .refine((val) => val === true, 'You must consent to processing your registration information'),
     source: zod_1.z.enum(['qr', 'referral', 'direct']).optional(),
     utmSource: zod_1.z
         .string()

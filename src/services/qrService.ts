@@ -18,7 +18,7 @@ export function buildRegistrationQrUrl(options: QrGenerationOptions = {}): strin
     sanitizeString(options.medium || 'poster').replace(/[^a-zA-Z0-9_-]/g, '_') ||
     'poster';
 
-  const url = new URL(`${env.publicAppUrl}/register`);
+  const url = new URL(`${env.publicAppUrl}/`);
   url.searchParams.set('source', 'qr');
   url.searchParams.set('utm_source', 'qr');
   url.searchParams.set('utm_medium', medium);

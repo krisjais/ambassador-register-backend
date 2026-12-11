@@ -18,10 +18,12 @@ const envSchema = z.object({
   PUBLIC_APP_URL: z
     .string()
     .url()
-    .default('https://ambassadors.meridiansummit.org'),
+    .default('https://ambassador.nexcoreinstitute.org'),
   CORS_ORIGIN: z
     .string()
-    .default('http://localhost:3000,https://ambassadors.meridiansummit.org'),
+    .default(
+      'http://localhost:3000,https://ambassador.nexcoreinstitute.org,https://ambassador-register-frontend.vercel.app'
+    ),
 });
 
 const parsed = envSchema.safeParse(process.env);
