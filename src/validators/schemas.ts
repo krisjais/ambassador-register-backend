@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { YEAR_OF_STUDY_OPTIONS, YearOfStudy } from '../models/Application';
+import { FORM_FIELD_TYPES } from '../models/EventConfig';
 import { normalizePhone, sanitizeRichText, sanitizeString } from '../utils/sanitize';
 
 export const FORBIDDEN_REGISTRATION_FIELDS = [
@@ -37,64 +37,55 @@ export const registrationInputSchema = z
     fullName: z
       .string()
       .transform(sanitizeString)
-      .pipe(
-        z
-          .string()
-          .min(2, 'Full name must be at least 2 characters')
-          .max(120, 'Full name must be 120 characters or fewer')
-      ),
+      .pipe(z.string().max(120, 'Full name must be 120 characters or fewer'))
+      .optional(),
     email: z
       .string()
       .trim()
       .toLowerCase()
-      .email('Please enter a valid email address')
-      .max(180, 'Email address must be 180 characters or fewer'),
+      .max(180, 'Email address must be 180 characters or fewer')
+      .refine((val) => !val || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val), 'Please enter a valid email address')
+      .optional(),
     phone: z
       .string()
       .transform(sanitizeString)
       .refine((val) => {
+        if (!val) return true;
         const digits = normalizePhone(val);
         return digits.length >= 10 && digits.length <= 15;
-      }, 'Please enter a valid phone or WhatsApp number (10 to 15 digits)'),
+      }, 'Please enter a valid phone or WhatsApp number (10 to 15 digits)')
+      .optional(),
     city: z
       .string()
       .transform(sanitizeString)
-      .pipe(
-        z
-          .string()
-          .min(2, 'City must be at least 2 characters')
-          .max(100, 'City must be 100 characters or fewer')
-      ),
+      .pipe(z.string().max(100, 'City must be 100 characters or fewer'))
+      .optional(),
     collegeName: z
       .string()
       .transform(sanitizeString)
-      .pipe(
-        z
-          .string()
-          .min(2, 'College or institute name is required')
-          .max(180, 'College or institute name must be 180 characters or fewer')
-      ),
+      .pipe(z.string().max(180, 'College or institute name must be 180 characters or fewer'))
+      .optional(),
     courseDegree: z
       .string()
       .transform(sanitizeString)
-      .pipe(
-        z
-          .string()
-          .min(2, 'Course or degree is required')
-          .max(140, 'Course or degree must be 140 characters or fewer')
-      ),
+      .pipe(z.string().max(140, 'Course or degree must be 140 characters or fewer'))
+      .optional(),
     yearOfStudy: z
       .string()
-      .refine(
-        (val): val is YearOfStudy =>
-          (YEAR_OF_STUDY_OPTIONS as readonly string[]).includes(val),
-        'Please select a valid current year of study'
-      ),
+      .transform(sanitizeString)
+      .pipe(z.string().max(120))
+      .optional(),
     linkedinUrl: linkedinUrlSchema,
     approachedBy: z
       .string()
       .transform(sanitizeString)
       .pipe(z.string().max(120, 'Approached by must be 120 characters or fewer'))
+      .optional(),
+    customFields: z
+      .record(
+        z.string(),
+        z.string().transform(sanitizeRichText).pipe(z.string().max(1000))
+      )
       .optional(),
     agreedToTerms: z
       .boolean()
@@ -170,6 +161,40 @@ export const updateConfigSchema = z
       .string()
       .transform((v) => sanitizeString(v).replace(/[^a-zA-Z0-9_-]/g, '_'))
       .pipe(z.string().min(2).max(80))
+      .optional(),
+    registrationFields: z
+      .array(
+        z.object({
+          key: z
+            .string()
+            .transform((v) =>
+              sanitizeString(v)
+                .replace(/[^a-zA-Z0-9_]/g, '_')
+                .replace(/^_+|_+$/g, '')
+            )
+            .pipe(z.string().min(1, 'Field key is required').max(60)),
+          label: z
+            .string()
+            .transform(sanitizeString)
+            .pipe(z.string().min(1, 'Field label is required').max(120)),
+          type: z.enum(FORM_FIELD_TYPES),
+          placeholder: z
+            .string()
+            .transform(sanitizeString)
+            .pipe(z.string().max(160))
+            .optional()
+            .default(''),
+          required: z.boolean(),
+          enabled: z.boolean(),
+          isBuiltIn: z.boolean().default(false),
+          options: z
+            .array(z.string().transform(sanitizeString).pipe(z.string().min(1).max(120)))
+            .max(30)
+            .optional(),
+        })
+      )
+      .min(1)
+      .max(30)
       .optional(),
     benefits: z
       .array(

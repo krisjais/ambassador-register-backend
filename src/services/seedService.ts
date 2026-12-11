@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { env } from '../config/env';
 import { AdminUser } from '../models/AdminUser';
-import { EventConfig } from '../models/EventConfig';
+import { DEFAULT_REGISTRATION_FIELDS, EventConfig } from '../models/EventConfig';
 
 export async function ensureDefaultSeedData(): Promise<void> {
   const existingConfig = await EventConfig.findOne({ configKey: 'primary' });
@@ -20,6 +20,7 @@ export async function ensureDefaultSeedData(): Promise<void> {
       closedMessage:
         'Campus Ambassador registrations for this cohort are currently closed. Follow our official updates for the next intake.',
       defaultQrCampaign: 'campus_poster_2026',
+      registrationFields: DEFAULT_REGISTRATION_FIELDS,
       benefits: [
         {
           title: 'Official Leadership Credential',

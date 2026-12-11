@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { env } from '../config/env';
 import { Application } from '../models/Application';
-import { EventConfig } from '../models/EventConfig';
+import { DEFAULT_REGISTRATION_FIELDS, EventConfig } from '../models/EventConfig';
 import { generateQrPreviewData } from '../services/qrService';
 
 const router = Router();
@@ -35,6 +35,10 @@ router.get('/config', async (_req, res, next) => {
         canAcceptRegistrations,
         closedMessage: config.closedMessage,
         defaultQrCampaign: config.defaultQrCampaign,
+        registrationFields:
+          config.registrationFields && config.registrationFields.length > 0
+            ? config.registrationFields
+            : DEFAULT_REGISTRATION_FIELDS,
         benefits: config.benefits,
         responsibilities: config.responsibilities,
         eligibilityCriteria: config.eligibilityCriteria,

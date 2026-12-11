@@ -11,7 +11,7 @@ import { createApp } from '../src/app';
 import { env } from '../src/config/env';
 import { Application } from '../src/models/Application';
 import { AuditLog } from '../src/models/AuditLog';
-import { EventConfig } from '../src/models/EventConfig';
+import { DEFAULT_REGISTRATION_FIELDS, EventConfig } from '../src/models/EventConfig';
 import { ensureDefaultSeedData } from '../src/services/seedService';
 
 const app = createApp();
@@ -32,6 +32,7 @@ describe('Campus Ambassador Portal — Full Workflow & Security Tests', () => {
         $set: {
           isRegistrationOpen: true,
           registrationDeadline: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
+          registrationFields: DEFAULT_REGISTRATION_FIELDS,
         },
       }
     );
@@ -371,5 +372,79 @@ describe('Campus Ambassador Portal — Full Workflow & Security Tests', () => {
       })
       .expect(403);
     expect(closedRes.body.error.code).toBe('REGISTRATIONS_CLOSED');
+  });
+
+  it('allows super_admin to add custom fields and toggle field required/optional rules', async () => {
+    const loginRes = await request(app)
+      .post('/api/auth/login')
+      .send({
+        email: 'admin@meridiansummit.org',
+        password: 'MeridianAdmin!2026',
+      })
+      .expect(200);
+    const adminToken = loginRes.body.data.token as string;
+
+    const updatedFields = [
+      ...DEFAULT_REGISTRATION_FIELDS.map((field) =>
+        field.key === 'city' ? { ...field, required: false } : field
+      ),
+      {
+        key: 'tshirt_size',
+        label: 'T-Shirt Size',
+        type: 'select',
+        placeholder: 'Select size',
+        required: true,
+        enabled: true,
+        isBuiltIn: false,
+        options: ['S', 'M', 'L'],
+      },
+    ];
+
+    await request(app)
+      .put('/api/admin/config')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ registrationFields: updatedFields })
+      .expect(200);
+
+    // Missing required custom field fails validation
+    const missingCustomRes = await request(app)
+      .post('/api/registrations')
+      .send({
+        fullName: 'Priya Nair',
+        email: 'priya@college.edu',
+        phone: '9876511122',
+        collegeName: 'NIT Calicut',
+        courseDegree: 'B.Tech CS',
+        yearOfStudy: 'Second Year',
+        agreedToTerms: true,
+        consentedToDataProcessing: true,
+      })
+      .expect(400);
+    expect(missingCustomRes.body.error.details.tshirt_size).toBeTruthy();
+
+    // Valid submission without optional city & with required custom field succeeds
+    const validRes = await request(app)
+      .post('/api/registrations')
+      .send({
+        fullName: 'Priya Nair',
+        email: 'priya@college.edu',
+        phone: '9876511122',
+        collegeName: 'NIT Calicut',
+        courseDegree: 'B.Tech CS',
+        yearOfStudy: 'Second Year',
+        customFields: { tshirt_size: 'M' },
+        agreedToTerms: true,
+        consentedToDataProcessing: true,
+      })
+      .expect(201);
+
+    expect(validRes.body.data.applicationId).toMatch(/^APP-/);
+
+    const csvRes = await request(app)
+      .get('/api/admin/export?format=csv')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(csvRes.text).toContain('T-Shirt Size');
+    expect(csvRes.text).toContain('Priya Nair');
   });
 });

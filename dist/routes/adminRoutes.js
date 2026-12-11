@@ -124,7 +124,7 @@ router.get('/applications', async (req, res, next) => {
                 .sort({ [sortBy]: sortOrder })
                 .skip(skip)
                 .limit(limit)
-                .select('applicationId fullName email phone city collegeName courseDegree yearOfStudy linkedinUrl approachedBy agreedToTerms consentedToDataProcessing source utmSource utmMedium utmCampaign referredByCode createdAt updatedAt')
+                .select('applicationId fullName email phone city collegeName courseDegree yearOfStudy linkedinUrl approachedBy customFields agreedToTerms consentedToDataProcessing source utmSource utmMedium utmCampaign referredByCode createdAt updatedAt')
                 .lean(),
             Application_1.Application.countDocuments(filter),
         ]);
@@ -166,10 +166,18 @@ router.get('/export', (0, auth_1.requireRole)(['super_admin', 'reviewer']), asyn
     try {
         const format = req.query.format === 'xlsx' ? 'xlsx' : 'csv';
         const filter = buildApplicationFilter(req.query);
-        const applications = await Application_1.Application.find(filter)
-            .sort({ createdAt: -1 })
-            .select('applicationId fullName email phone city collegeName courseDegree yearOfStudy linkedinUrl approachedBy source utmCampaign referredByCode agreedToTerms consentedToDataProcessing createdAt')
-            .lean();
+        const [applications, config] = await Promise.all([
+            Application_1.Application.find(filter)
+                .sort({ createdAt: -1 })
+                .select('applicationId fullName email phone city collegeName courseDegree yearOfStudy linkedinUrl approachedBy customFields source utmCampaign referredByCode agreedToTerms consentedToDataProcessing createdAt')
+                .lean(),
+            EventConfig_1.EventConfig.findOne({ configKey: 'primary' })
+                .select('registrationFields')
+                .lean(),
+        ]);
+        const customFieldDefs = (config?.registrationFields && config.registrationFields.length > 0
+            ? config.registrationFields
+            : EventConfig_1.DEFAULT_REGISTRATION_FIELDS).filter((field) => !field.isBuiltIn);
         const headers = [
             'Application ID',
             'Full Name',
@@ -181,6 +189,7 @@ router.get('/export', (0, auth_1.requireRole)(['super_admin', 'reviewer']), asyn
             'Current Year of Study',
             'LinkedIn Profile URL',
             'Approached By',
+            ...customFieldDefs.map((field) => field.label),
             'Source',
             'Campaign',
             'Referred By Code',
@@ -190,15 +199,16 @@ router.get('/export', (0, auth_1.requireRole)(['super_admin', 'reviewer']), asyn
         ];
         const rows = applications.map((item) => [
             item.applicationId,
-            item.fullName,
-            item.email,
-            item.phone,
-            item.city,
-            item.collegeName,
-            item.courseDegree,
-            item.yearOfStudy,
+            item.fullName || '',
+            item.email || '',
+            item.phone || '',
+            item.city || '',
+            item.collegeName || '',
+            item.courseDegree || '',
+            item.yearOfStudy || '',
             item.linkedinUrl || '',
             item.approachedBy || '',
+            ...customFieldDefs.map((field) => item.customFields?.[field.key] || ''),
             item.source,
             item.utmCampaign || '',
             item.referredByCode || '',
@@ -253,7 +263,15 @@ router.get('/config', async (_req, res, next) => {
         if (!config) {
             throw new errors_1.AppError(404, 'Event configuration not found', 'CONFIG_NOT_FOUND');
         }
-        res.json({ success: true, data: config });
+        res.json({
+            success: true,
+            data: {
+                ...config,
+                registrationFields: config.registrationFields && config.registrationFields.length > 0
+                    ? config.registrationFields
+                    : EventConfig_1.DEFAULT_REGISTRATION_FIELDS,
+            },
+        });
     }
     catch (err) {
         next(err);
@@ -284,6 +302,16 @@ router.put('/config', (0, auth_1.requireRole)(['super_admin']), async (req, res,
             config.closedMessage = parsed.closedMessage;
         if (parsed.defaultQrCampaign !== undefined)
             config.defaultQrCampaign = parsed.defaultQrCampaign;
+        if (parsed.registrationFields !== undefined) {
+            const seenKeys = new Set();
+            for (const field of parsed.registrationFields) {
+                if (seenKeys.has(field.key)) {
+                    throw new errors_1.AppError(400, `Duplicate form field key '${field.key}'`, 'VALIDATION_ERROR');
+                }
+                seenKeys.add(field.key);
+            }
+            config.registrationFields = parsed.registrationFields;
+        }
         if (parsed.benefits !== undefined)
             config.benefits = parsed.benefits;
         if (parsed.responsibilities !== undefined)

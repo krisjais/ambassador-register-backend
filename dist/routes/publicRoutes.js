@@ -33,6 +33,9 @@ router.get('/config', async (_req, res, next) => {
                 canAcceptRegistrations,
                 closedMessage: config.closedMessage,
                 defaultQrCampaign: config.defaultQrCampaign,
+                registrationFields: config.registrationFields && config.registrationFields.length > 0
+                    ? config.registrationFields
+                    : EventConfig_1.DEFAULT_REGISTRATION_FIELDS,
                 benefits: config.benefits,
                 responsibilities: config.responsibilities,
                 eligibilityCriteria: config.eligibilityCriteria,

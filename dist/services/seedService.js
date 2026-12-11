@@ -23,6 +23,7 @@ async function ensureDefaultSeedData() {
             isRegistrationOpen: true,
             closedMessage: 'Campus Ambassador registrations for this cohort are currently closed. Follow our official updates for the next intake.',
             defaultQrCampaign: 'campus_poster_2026',
+            registrationFields: EventConfig_1.DEFAULT_REGISTRATION_FIELDS,
             benefits: [
                 {
                     title: 'Official Leadership Credential',

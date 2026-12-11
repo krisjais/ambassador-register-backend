@@ -24,17 +24,18 @@ export type RegistrationSource = 'qr' | 'referral' | 'direct';
 
 export interface IApplication extends Document {
   applicationId: string;
-  fullName: string;
-  email: string;
-  phone: string;
-  phoneNormalized: string;
-  city: string;
-  collegeName: string;
-  collegeNormalized: string;
-  courseDegree: string;
-  yearOfStudy: YearOfStudy;
+  fullName?: string;
+  email?: string;
+  phone?: string;
+  phoneNormalized?: string;
+  city?: string;
+  collegeName?: string;
+  collegeNormalized?: string;
+  courseDegree?: string;
+  yearOfStudy?: string;
   linkedinUrl?: string;
   approachedBy?: string;
+  customFields?: Record<string, string>;
   agreedToTerms: boolean;
   consentedToDataProcessing: boolean;
   consentTimestamp: Date;
@@ -69,60 +70,54 @@ const applicationSchema = new Schema<IApplication>(
     },
     fullName: {
       type: String,
-      required: true,
       trim: true,
       maxlength: 120,
     },
     email: {
       type: String,
-      required: true,
       unique: true,
+      sparse: true,
       lowercase: true,
       trim: true,
       maxlength: 180,
     },
     phone: {
       type: String,
-      required: true,
       trim: true,
       maxlength: 30,
     },
     phoneNormalized: {
       type: String,
-      required: true,
       unique: true,
+      sparse: true,
       trim: true,
       maxlength: 20,
     },
     city: {
       type: String,
-      required: true,
       trim: true,
       maxlength: 100,
     },
     collegeName: {
       type: String,
-      required: true,
       trim: true,
       maxlength: 180,
     },
     collegeNormalized: {
       type: String,
-      required: true,
       lowercase: true,
       trim: true,
       maxlength: 180,
     },
     courseDegree: {
       type: String,
-      required: true,
       trim: true,
       maxlength: 140,
     },
     yearOfStudy: {
       type: String,
-      enum: YEAR_OF_STUDY_OPTIONS,
-      required: true,
+      trim: true,
+      maxlength: 120,
     },
     linkedinUrl: {
       type: String,
@@ -133,6 +128,10 @@ const applicationSchema = new Schema<IApplication>(
       type: String,
       trim: true,
       maxlength: 120,
+    },
+    customFields: {
+      type: Schema.Types.Mixed,
+      default: {},
     },
     agreedToTerms: {
       type: Boolean,

@@ -7,7 +7,7 @@ import {
   YEAR_OF_STUDY_OPTIONS,
 } from '../models/Application';
 import { AuditLog } from '../models/AuditLog';
-import { EventConfig } from '../models/EventConfig';
+import { DEFAULT_REGISTRATION_FIELDS, EventConfig } from '../models/EventConfig';
 import { recordAuditLog } from '../services/auditService';
 import {
   generateHighResQrPng,
@@ -147,7 +147,7 @@ router.get('/applications', async (req, res, next) => {
         .skip(skip)
         .limit(limit)
         .select(
-          'applicationId fullName email phone city collegeName courseDegree yearOfStudy linkedinUrl approachedBy agreedToTerms consentedToDataProcessing source utmSource utmMedium utmCampaign referredByCode createdAt updatedAt'
+          'applicationId fullName email phone city collegeName courseDegree yearOfStudy linkedinUrl approachedBy customFields agreedToTerms consentedToDataProcessing source utmSource utmMedium utmCampaign referredByCode createdAt updatedAt'
         )
         .lean(),
       Application.countDocuments(filter),
@@ -196,12 +196,23 @@ router.get(
       const format = req.query.format === 'xlsx' ? 'xlsx' : 'csv';
       const filter = buildApplicationFilter(req.query as Record<string, unknown>);
 
-      const applications = await Application.find(filter)
-        .sort({ createdAt: -1 })
-        .select(
-          'applicationId fullName email phone city collegeName courseDegree yearOfStudy linkedinUrl approachedBy source utmCampaign referredByCode agreedToTerms consentedToDataProcessing createdAt'
-        )
-        .lean();
+      const [applications, config] = await Promise.all([
+        Application.find(filter)
+          .sort({ createdAt: -1 })
+          .select(
+            'applicationId fullName email phone city collegeName courseDegree yearOfStudy linkedinUrl approachedBy customFields source utmCampaign referredByCode agreedToTerms consentedToDataProcessing createdAt'
+          )
+          .lean(),
+        EventConfig.findOne({ configKey: 'primary' })
+          .select('registrationFields')
+          .lean(),
+      ]);
+
+      const customFieldDefs = (
+        config?.registrationFields && config.registrationFields.length > 0
+          ? config.registrationFields
+          : DEFAULT_REGISTRATION_FIELDS
+      ).filter((field) => !field.isBuiltIn);
 
       const headers = [
         'Application ID',
@@ -214,6 +225,7 @@ router.get(
         'Current Year of Study',
         'LinkedIn Profile URL',
         'Approached By',
+        ...customFieldDefs.map((field) => field.label),
         'Source',
         'Campaign',
         'Referred By Code',
@@ -224,15 +236,16 @@ router.get(
 
       const rows = applications.map((item) => [
         item.applicationId,
-        item.fullName,
-        item.email,
-        item.phone,
-        item.city,
-        item.collegeName,
-        item.courseDegree,
-        item.yearOfStudy,
+        item.fullName || '',
+        item.email || '',
+        item.phone || '',
+        item.city || '',
+        item.collegeName || '',
+        item.courseDegree || '',
+        item.yearOfStudy || '',
         item.linkedinUrl || '',
         item.approachedBy || '',
+        ...customFieldDefs.map((field) => item.customFields?.[field.key] || ''),
         item.source,
         item.utmCampaign || '',
         item.referredByCode || '',
@@ -303,7 +316,16 @@ router.get('/config', async (_req, res, next) => {
     if (!config) {
       throw new AppError(404, 'Event configuration not found', 'CONFIG_NOT_FOUND');
     }
-    res.json({ success: true, data: config });
+    res.json({
+      success: true,
+      data: {
+        ...config,
+        registrationFields:
+          config.registrationFields && config.registrationFields.length > 0
+            ? config.registrationFields
+            : DEFAULT_REGISTRATION_FIELDS,
+      },
+    });
   } catch (err) {
     next(err);
   }
@@ -330,6 +352,20 @@ router.put('/config', requireRole(['super_admin']), async (req, res, next) => {
     if (parsed.closedMessage !== undefined) config.closedMessage = parsed.closedMessage;
     if (parsed.defaultQrCampaign !== undefined)
       config.defaultQrCampaign = parsed.defaultQrCampaign;
+    if (parsed.registrationFields !== undefined) {
+      const seenKeys = new Set<string>();
+      for (const field of parsed.registrationFields) {
+        if (seenKeys.has(field.key)) {
+          throw new AppError(
+            400,
+            `Duplicate form field key '${field.key}'`,
+            'VALIDATION_ERROR'
+          );
+        }
+        seenKeys.add(field.key);
+      }
+      config.registrationFields = parsed.registrationFields;
+    }
     if (parsed.benefits !== undefined) config.benefits = parsed.benefits;
     if (parsed.responsibilities !== undefined)
       config.responsibilities = parsed.responsibilities;
