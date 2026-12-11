@@ -42,7 +42,7 @@ describe('Campus Ambassador Portal — Full Workflow & Security Tests', () => {
     await mongoose.disconnect();
   });
 
-  it('completes full workflow: QR -> Register -> Admin Approve -> Ambassador ID -> Referral Tracking -> Export', async () => {
+  it('completes full workflow: QR -> Register -> Admin View & Search -> Export', async () => {
     // 1. Public config check (no PII)
     const configRes = await request(app).get('/api/public/config').expect(200);
     expect(configRes.body.data.canAcceptRegistrations).toBe(true);
@@ -109,11 +109,11 @@ describe('Campus Ambassador Portal — Full Workflow & Security Tests', () => {
 
     expect(regARes.body.data.applicationId).toMatch(/^APP-\d{4}-[A-Z0-9]{6}$/);
     expect(regARes.body.data.fullName).toBe('Riya Kulkarni');
-    expect(regARes.body.data.status).toBe('Pending Review');
+    expect(regARes.body.data.status).toBe('Registered');
     expect(regARes.body.data.confirmationEmailSent).toBe(false);
-    expect(regARes.body.data.notice.toLowerCase()).toContain('does not guarantee selection');
+    expect(regARes.body.data.notice.toLowerCase()).toContain('recorded');
 
-    // 5. Admin views stats & applications, then approves Student A
+    // 5. Admin views stats & applications directly without approval step
     const appsSearchRes = await request(app)
       .get('/api/admin/applications?q=Rohan')
       .set('Authorization', `Bearer ${adminToken}`)
@@ -127,42 +127,18 @@ describe('Campus Ambassador Portal — Full Workflow & Security Tests', () => {
       .expect(200);
     expect(statsBefore.body.data).toMatchObject({
       totalApplications: 1,
-      pendingApplications: 1,
-      approvedApplications: 0,
-      rejectedApplications: 0,
       participatingColleges: 1,
       qrRegistrations: 1,
+      directRegistrations: 0,
     });
 
-    const approveRes = await request(app)
+    // 6. Approve/reject endpoints are no longer active
+    await request(app)
       .post(`/api/admin/applications/${regARes.body.data.applicationId}/approve`)
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ reviewNote: 'Strong campus society lead' })
-      .expect(200);
+      .expect(404);
 
-    const ambassadorId = approveRes.body.data.application.ambassadorId as string;
-    const referralCode = approveRes.body.data.application.referralCode as string;
-    const referralLink = approveRes.body.data.application.referralLink as string;
-
-    expect(ambassadorId).toMatch(/^AMB-\d{4}-[A-Z0-9]{4}$/);
-    expect(referralCode).toMatch(/^CA[A-Z0-9]{6}$/);
-    expect(referralLink).toBe(
-      `${env.publicAppUrl}/register?ref=${referralCode}`
-    );
-    expect(approveRes.body.data.approvalEmailSent).toBe(false);
-
-    // 6. Public referral validation returns valid without PII
-    const refCheckRes = await request(app)
-      .get(`/api/public/referral/${referralCode}`)
-      .expect(200);
-    expect(refCheckRes.body.data).toEqual({
-      valid: true,
-      referralCode,
-    });
-    expect(JSON.stringify(refCheckRes.body)).not.toContain('Riya');
-    expect(JSON.stringify(refCheckRes.body)).not.toContain('riya.kulkarni');
-
-    // 7. Student B registers via referral link
+    // 7. Student B registers directly and appears immediately in admin panel
     const regBRes = await request(app)
       .post('/api/registrations')
       .send({
@@ -175,28 +151,12 @@ describe('Campus Ambassador Portal — Full Workflow & Security Tests', () => {
         yearOfStudy: 'Second Year',
         agreedToTerms: true,
         consentedToDataProcessing: true,
-        ref: referralCode,
       })
       .expect(201);
 
-    expect(regBRes.body.data.status).toBe('Pending Review');
+    expect(regBRes.body.data.status).toBe('Registered');
 
-    // 8. Admin checks referral tracking leaderboard
-    const referralsRes = await request(app)
-      .get('/api/admin/referrals')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .expect(200);
-
-    expect(referralsRes.body.data).toHaveLength(1);
-    expect(referralsRes.body.data[0]).toMatchObject({
-      ambassadorId,
-      referralCode,
-      totalReferrals: 1,
-      pendingReferrals: 1,
-      approvedReferrals: 0,
-    });
-
-    // 9. CSV and XLSX exports work and omit forbidden fields
+    // 8. CSV and XLSX exports work and omit forbidden fields & status columns
     const csvRes = await request(app)
       .get('/api/admin/export?format=csv')
       .set('Authorization', `Bearer ${adminToken}`)

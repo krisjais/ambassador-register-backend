@@ -12,6 +12,7 @@ export const YEAR_OF_STUDY_OPTIONS = [
 export type YearOfStudy = (typeof YEAR_OF_STUDY_OPTIONS)[number];
 
 export const APPLICATION_STATUSES = [
+  'Registered',
   'Pending Review',
   'Approved',
   'Rejected',
@@ -149,8 +150,7 @@ const applicationSchema = new Schema<IApplication>(
     status: {
       type: String,
       enum: APPLICATION_STATUSES,
-      required: true,
-      default: 'Pending Review',
+      default: 'Registered',
     },
     source: {
       type: String,

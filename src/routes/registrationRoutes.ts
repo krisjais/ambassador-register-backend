@@ -111,7 +111,7 @@ router.post('/', registrationLimiter, async (req, res, next) => {
       agreedToTerms: true,
       consentedToDataProcessing: true,
       consentTimestamp: new Date(),
-      status: 'Pending Review',
+      status: 'Registered',
       source: resolvedSource,
       ...(parsed.utmSource ? { utmSource: parsed.utmSource } : {}),
       ...(parsed.utmMedium ? { utmMedium: parsed.utmMedium } : {}),
@@ -126,10 +126,9 @@ router.post('/', registrationLimiter, async (req, res, next) => {
       data: {
         applicationId: application.applicationId,
         fullName: application.fullName,
-        status: application.status,
+        status: 'Registered',
         confirmationEmailSent: false,
-        notice:
-          'Registration confirmed. Submitting an application does not guarantee selection as a Campus Ambassador.',
+        notice: 'Registration confirmed. Your details have been recorded.',
       },
     });
   } catch (err) {

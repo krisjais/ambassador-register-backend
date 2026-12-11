@@ -44,6 +44,7 @@ exports.YEAR_OF_STUDY_OPTIONS = [
     'Other',
 ];
 exports.APPLICATION_STATUSES = [
+    'Registered',
     'Pending Review',
     'Approved',
     'Rejected',
@@ -138,8 +139,7 @@ const applicationSchema = new mongoose_1.Schema({
     status: {
         type: String,
         enum: exports.APPLICATION_STATUSES,
-        required: true,
-        default: 'Pending Review',
+        default: 'Registered',
     },
     source: {
         type: String,

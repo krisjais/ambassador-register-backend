@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.updateConfigSchema = exports.applicationDecisionSchema = exports.adminLoginSchema = exports.registrationInputSchema = exports.FORBIDDEN_REGISTRATION_FIELDS = void 0;
+exports.updateConfigSchema = exports.adminLoginSchema = exports.registrationInputSchema = exports.FORBIDDEN_REGISTRATION_FIELDS = void 0;
 const zod_1 = require("zod");
 const Application_1 = require("../models/Application");
 const sanitize_1 = require("../utils/sanitize");
@@ -122,15 +122,6 @@ exports.adminLoginSchema = zod_1.z
     .object({
     email: zod_1.z.string().trim().toLowerCase().email('Valid email is required'),
     password: zod_1.z.string().min(1, 'Password is required'),
-})
-    .strict();
-exports.applicationDecisionSchema = zod_1.z
-    .object({
-    reviewNote: zod_1.z
-        .string()
-        .transform(sanitize_1.sanitizeRichText)
-        .pipe(zod_1.z.string().max(400))
-        .optional(),
 })
     .strict();
 exports.updateConfigSchema = zod_1.z

@@ -134,16 +134,6 @@ export const adminLoginSchema = z
   })
   .strict();
 
-export const applicationDecisionSchema = z
-  .object({
-    reviewNote: z
-      .string()
-      .transform(sanitizeRichText)
-      .pipe(z.string().max(400))
-      .optional(),
-  })
-  .strict();
-
 export const updateConfigSchema = z
   .object({
     eventName: z.string().transform(sanitizeString).pipe(z.string().min(2).max(120)).optional(),
