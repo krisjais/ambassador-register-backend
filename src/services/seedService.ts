@@ -85,31 +85,41 @@ export async function ensureDefaultSeedData(): Promise<void> {
     });
   }
 
-  const existingSuperAdmin = await AdminUser.findOne({
-    email: env.DEFAULT_ADMIN_EMAIL.toLowerCase(),
-  });
-  if (!existingSuperAdmin) {
-    const passwordHash = await bcrypt.hash(env.DEFAULT_ADMIN_PASSWORD, 12);
-    await AdminUser.create({
-      name: env.DEFAULT_ADMIN_NAME,
-      email: env.DEFAULT_ADMIN_EMAIL.toLowerCase(),
-      passwordHash,
-      role: 'super_admin',
-      isActive: true,
-    });
+  const adminEmail =
+    process.env.ADMIN_EMAIL?.trim().toLowerCase() ||
+    (env.NODE_ENV === 'test' ? 'admin@meridiansummit.org' : '');
+  const adminPassword =
+    process.env.ADMIN_PASSWORD ||
+    (env.NODE_ENV === 'test' ? 'MeridianAdmin!2026' : '');
+  const adminName = process.env.ADMIN_NAME?.trim() || 'Program Director';
+
+  if (adminEmail && adminPassword) {
+    const existingSuperAdmin = await AdminUser.findOne({ email: adminEmail });
+    if (!existingSuperAdmin) {
+      const passwordHash = await bcrypt.hash(adminPassword, 12);
+      await AdminUser.create({
+        name: adminName,
+        email: adminEmail,
+        passwordHash,
+        role: 'super_admin',
+        isActive: true,
+      });
+    }
   }
 
-  const existingReviewer = await AdminUser.findOne({
-    email: env.DEFAULT_REVIEWER_EMAIL.toLowerCase(),
-  });
-  if (!existingReviewer) {
-    const passwordHash = await bcrypt.hash(env.DEFAULT_REVIEWER_PASSWORD, 12);
-    await AdminUser.create({
-      name: env.DEFAULT_REVIEWER_NAME,
-      email: env.DEFAULT_REVIEWER_EMAIL.toLowerCase(),
-      passwordHash,
-      role: 'reviewer',
-      isActive: true,
+  if (env.NODE_ENV === 'test') {
+    const existingReviewer = await AdminUser.findOne({
+      email: 'reviewer@meridiansummit.org',
     });
+    if (!existingReviewer) {
+      const passwordHash = await bcrypt.hash('MeridianReview!2026', 12);
+      await AdminUser.create({
+        name: 'Admissions Reviewer',
+        email: 'reviewer@meridiansummit.org',
+        passwordHash,
+        role: 'reviewer',
+        isActive: true,
+      });
+    }
   }
 }

@@ -12,7 +12,6 @@ const Application_1 = require("../models/Application");
 const AuditLog_1 = require("../models/AuditLog");
 const EventConfig_1 = require("../models/EventConfig");
 const auditService_1 = require("../services/auditService");
-const emailService_1 = require("../services/emailService");
 const qrService_1 = require("../services/qrService");
 const errors_1 = require("../utils/errors");
 const identifiers_1 = require("../utils/identifiers");
@@ -209,7 +208,6 @@ router.post('/applications/:id/approve', (0, auth_1.requireRole)(['super_admin',
         if (application.status === 'Approved') {
             throw new errors_1.AppError(409, 'This application has already been approved', 'ALREADY_APPROVED');
         }
-        const config = await EventConfig_1.EventConfig.findOne({ configKey: 'primary' }).select('eventName');
         const { ambassadorId, referralCode } = await (0, identifiers_1.generateUniqueAmbassadorCredentials)();
         const referralLink = `${env_1.env.publicAppUrl}/register?ref=${referralCode}`;
         application.status = 'Approved';
@@ -222,18 +220,7 @@ router.post('/applications/:id/approve', (0, auth_1.requireRole)(['super_admin',
         if (reviewNote !== undefined) {
             application.reviewNote = reviewNote;
         }
-        const emailResult = await (0, emailService_1.sendAmbassadorApprovalEmail)({
-            to: application.email,
-            fullName: application.fullName,
-            eventName: config?.eventName || 'Meridian Summit 2026',
-            ambassadorId,
-            referralCode,
-            referralLink,
-        });
-        application.approvalEmailSent = emailResult.sent;
-        if (!emailResult.sent && emailResult.error) {
-            application.lastEmailError = emailResult.error.slice(0, 380);
-        }
+        application.approvalEmailSent = false;
         await application.save();
         await (0, auditService_1.recordAuditLog)({
             req,
@@ -246,14 +233,13 @@ router.post('/applications/:id/approve', (0, auth_1.requireRole)(['super_admin',
             details: {
                 ambassadorId,
                 referralCode,
-                approvalEmailSent: emailResult.sent,
             },
         });
         res.json({
             success: true,
             data: {
                 application,
-                approvalEmailSent: emailResult.sent,
+                approvalEmailSent: false,
             },
         });
     }
@@ -271,21 +257,11 @@ router.post('/applications/:id/reject', (0, auth_1.requireRole)(['super_admin', 
         if (application.status === 'Approved') {
             throw new errors_1.AppError(409, 'Approved ambassadors cannot be rejected via status toggle', 'CANNOT_REJECT_APPROVED');
         }
-        const config = await EventConfig_1.EventConfig.findOne({ configKey: 'primary' }).select('eventName');
         application.status = 'Rejected';
         application.rejectedAt = new Date();
         application.reviewedBy = new mongoose_1.Types.ObjectId(req.admin.id);
         if (reviewNote !== undefined) {
             application.reviewNote = reviewNote;
-        }
-        const emailResult = await (0, emailService_1.sendApplicationRejectionEmail)({
-            to: application.email,
-            fullName: application.fullName,
-            eventName: config?.eventName || 'Meridian Summit 2026',
-            applicationId: application.applicationId,
-        });
-        if (!emailResult.sent && emailResult.error) {
-            application.lastEmailError = emailResult.error.slice(0, 380);
         }
         await application.save();
         await (0, auditService_1.recordAuditLog)({
@@ -302,7 +278,7 @@ router.post('/applications/:id/reject', (0, auth_1.requireRole)(['super_admin', 
             success: true,
             data: {
                 application,
-                rejectionEmailSent: emailResult.sent,
+                rejectionEmailSent: false,
             },
         });
     }

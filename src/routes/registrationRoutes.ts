@@ -2,7 +2,6 @@ import { Router } from 'express';
 import { registrationLimiter } from '../middleware/rateLimiters';
 import { Application } from '../models/Application';
 import { EventConfig } from '../models/EventConfig';
-import { sendRegistrationConfirmationEmail } from '../services/emailService';
 import { AppError } from '../utils/errors';
 import { generateUniqueApplicationId } from '../utils/identifiers';
 import { normalizeCollegeName, normalizePhone } from '../utils/sanitize';
@@ -119,21 +118,8 @@ router.post('/', registrationLimiter, async (req, res, next) => {
       ...(parsed.utmCampaign ? { utmCampaign: parsed.utmCampaign } : {}),
       referredBy: referredById,
       ...(referredByCode ? { referredByCode } : {}),
+      confirmationEmailSent: false,
     });
-
-    const emailResult = await sendRegistrationConfirmationEmail({
-      to: application.email,
-      fullName: application.fullName,
-      applicationId: application.applicationId,
-      eventName: config.eventName,
-      collegeName: application.collegeName,
-    });
-
-    application.confirmationEmailSent = emailResult.sent;
-    if (!emailResult.sent && emailResult.error) {
-      application.lastEmailError = emailResult.error.slice(0, 380);
-    }
-    await application.save();
 
     res.status(201).json({
       success: true,
@@ -141,7 +127,7 @@ router.post('/', registrationLimiter, async (req, res, next) => {
         applicationId: application.applicationId,
         fullName: application.fullName,
         status: application.status,
-        confirmationEmailSent: application.confirmationEmailSent,
+        confirmationEmailSent: false,
         notice:
           'Registration confirmed. Submitting an application does not guarantee selection as a Campus Ambassador.',
       },

@@ -4,7 +4,6 @@ const express_1 = require("express");
 const rateLimiters_1 = require("../middleware/rateLimiters");
 const Application_1 = require("../models/Application");
 const EventConfig_1 = require("../models/EventConfig");
-const emailService_1 = require("../services/emailService");
 const errors_1 = require("../utils/errors");
 const identifiers_1 = require("../utils/identifiers");
 const sanitize_1 = require("../utils/sanitize");
@@ -92,26 +91,15 @@ router.post('/', rateLimiters_1.registrationLimiter, async (req, res, next) => {
             ...(parsed.utmCampaign ? { utmCampaign: parsed.utmCampaign } : {}),
             referredBy: referredById,
             ...(referredByCode ? { referredByCode } : {}),
+            confirmationEmailSent: false,
         });
-        const emailResult = await (0, emailService_1.sendRegistrationConfirmationEmail)({
-            to: application.email,
-            fullName: application.fullName,
-            applicationId: application.applicationId,
-            eventName: config.eventName,
-            collegeName: application.collegeName,
-        });
-        application.confirmationEmailSent = emailResult.sent;
-        if (!emailResult.sent && emailResult.error) {
-            application.lastEmailError = emailResult.error.slice(0, 380);
-        }
-        await application.save();
         res.status(201).json({
             success: true,
             data: {
                 applicationId: application.applicationId,
                 fullName: application.fullName,
                 status: application.status,
-                confirmationEmailSent: application.confirmationEmailSent,
+                confirmationEmailSent: false,
                 notice: 'Registration confirmed. Submitting an application does not guarantee selection as a Campus Ambassador.',
             },
         });

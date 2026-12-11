@@ -11,6 +11,10 @@ import registrationRoutes from './routes/registrationRoutes';
 import { errorHandler, notFoundHandler } from './utils/errors';
 import { sanitizeRequestMiddleware } from './utils/sanitize';
 
+function normalizeOrigin(origin: string): string {
+  return origin.trim().replace(/\/+$/, '');
+}
+
 export function createApp() {
   const app = express();
 
@@ -29,7 +33,7 @@ export function createApp() {
           callback(null, true);
           return;
         }
-        if (env.corsOrigins.includes(origin)) {
+        if (env.corsOrigins.includes(normalizeOrigin(origin))) {
           callback(null, true);
           return;
         }
@@ -46,6 +50,16 @@ export function createApp() {
   app.use(cookieParser());
   app.use(sanitizeRequestMiddleware);
   app.use('/api', generalApiLimiter);
+
+  app.get('/', (_req, res) => {
+    res.json({
+      success: true,
+      data: {
+        service: 'campus-ambassador-api',
+        status: 'ok',
+      },
+    });
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({

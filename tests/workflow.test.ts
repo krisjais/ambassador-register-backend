@@ -1,5 +1,4 @@
 import mongoose from 'mongoose';
-import nodemailer from 'nodemailer';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -7,20 +6,17 @@ process.env.NODE_ENV = 'test';
 process.env.MONGODB_URI = 'mongodb://127.0.0.1:27017/campus_ambassador_portal_test';
 process.env.PUBLIC_APP_URL = 'https://ambassadors.meridiansummit.org';
 process.env.JWT_SECRET = 'test_jwt_secret_key_for_vitest_suite_32chars';
-process.env.CAPTCHA_SECRET = 'test_captcha_secret_key_for_vitest_32chars';
 
 import { createApp } from '../src/app';
+import { env } from '../src/config/env';
 import { Application } from '../src/models/Application';
 import { AuditLog } from '../src/models/AuditLog';
 import { EventConfig } from '../src/models/EventConfig';
-import { setEmailTransporterForTests } from '../src/services/emailService';
 import { ensureDefaultSeedData } from '../src/services/seedService';
 
 const app = createApp();
 
 describe('Campus Ambassador Portal — Full Workflow & Security Tests', () => {
-  const sentEmails: Array<{ to: string; subject: string; text: string }> = [];
-
   beforeAll(async () => {
     await mongoose.connect(process.env.MONGODB_URI!);
     await mongoose.connection.dropDatabase();
@@ -28,29 +24,6 @@ describe('Campus Ambassador Portal — Full Workflow & Security Tests', () => {
   });
 
   beforeEach(async () => {
-    sentEmails.length = 0;
-    const captureTransport = nodemailer.createTransport({
-      name: 'capture',
-      version: '1.0.0',
-      send(mail, callback) {
-        const data = mail.data;
-        sentEmails.push({
-          to: String(data.to || ''),
-          subject: String(data.subject || ''),
-          text: String(data.text || ''),
-        });
-        callback(null, {
-          envelope: mail.message.getEnvelope(),
-          messageId: `<test-${Date.now()}@meridiansummit.org>`,
-          accepted: [String(data.to || '')],
-          rejected: [],
-          pending: [],
-          response: '250 OK',
-        });
-      },
-    });
-    setEmailTransporterForTests(captureTransport);
-
     await Application.deleteMany({});
     await AuditLog.deleteMany({});
     await EventConfig.updateOne(
@@ -65,16 +38,16 @@ describe('Campus Ambassador Portal — Full Workflow & Security Tests', () => {
   });
 
   afterAll(async () => {
-    setEmailTransporterForTests(null);
     await mongoose.connection.dropDatabase();
     await mongoose.disconnect();
   });
 
-  it('completes full workflow: QR -> Register -> Email -> Admin Approve -> Ambassador ID -> Referral Tracking -> Export', async () => {
+  it('completes full workflow: QR -> Register -> Admin Approve -> Ambassador ID -> Referral Tracking -> Export', async () => {
     // 1. Public config check (no PII)
     const configRes = await request(app).get('/api/public/config').expect(200);
     expect(configRes.body.data.canAcceptRegistrations).toBe(true);
-    expect(configRes.body.data.publicAppUrl).toBe('https://ambassadors.meridiansummit.org');
+    expect(configRes.body.data.publicAppUrl).toBe(env.publicAppUrl);
+    expect(configRes.body.data.publicAppUrl).not.toContain('localhost');
 
     // 2. Admin login (super_admin)
     const loginRes = await request(app)
@@ -93,7 +66,7 @@ describe('Campus Ambassador Portal — Full Workflow & Security Tests', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
     expect(qrPreviewRes.body.data.targetUrl).toBe(
-      'https://ambassadors.meridiansummit.org/register?source=qr&utm_source=qr&utm_medium=banner&utm_campaign=engineering_quad'
+      `${env.publicAppUrl}/register?source=qr&utm_source=qr&utm_medium=banner&utm_campaign=engineering_quad`
     );
     expect(qrPreviewRes.body.data.targetUrl).not.toContain('localhost');
     expect(qrPreviewRes.body.data.svg).toContain('<svg');
@@ -137,11 +110,8 @@ describe('Campus Ambassador Portal — Full Workflow & Security Tests', () => {
     expect(regARes.body.data.applicationId).toMatch(/^APP-\d{4}-[A-Z0-9]{6}$/);
     expect(regARes.body.data.fullName).toBe('Riya Kulkarni');
     expect(regARes.body.data.status).toBe('Pending Review');
-    expect(regARes.body.data.confirmationEmailSent).toBe(true);
+    expect(regARes.body.data.confirmationEmailSent).toBe(false);
     expect(regARes.body.data.notice.toLowerCase()).toContain('does not guarantee selection');
-    expect(sentEmails).toHaveLength(1);
-    expect(sentEmails[0].to).toBe('riya.kulkarni@iitb.ac.in');
-    expect(sentEmails[0].text).toContain(regARes.body.data.applicationId);
 
     // 5. Admin views stats & applications, then approves Student A
     const appsSearchRes = await request(app)
@@ -177,12 +147,9 @@ describe('Campus Ambassador Portal — Full Workflow & Security Tests', () => {
     expect(ambassadorId).toMatch(/^AMB-\d{4}-[A-Z0-9]{4}$/);
     expect(referralCode).toMatch(/^CA[A-Z0-9]{6}$/);
     expect(referralLink).toBe(
-      `https://ambassadors.meridiansummit.org/register?ref=${referralCode}`
+      `${env.publicAppUrl}/register?ref=${referralCode}`
     );
-    expect(approveRes.body.data.approvalEmailSent).toBe(true);
-    expect(sentEmails).toHaveLength(2);
-    expect(sentEmails[1].text).toContain(ambassadorId);
-    expect(sentEmails[1].text).toContain(referralLink);
+    expect(approveRes.body.data.approvalEmailSent).toBe(false);
 
     // 6. Public referral validation returns valid without PII
     const refCheckRes = await request(app)
@@ -444,41 +411,5 @@ describe('Campus Ambassador Portal — Full Workflow & Security Tests', () => {
       })
       .expect(403);
     expect(closedRes.body.error.code).toBe('REGISTRATIONS_CLOSED');
-  });
-
-  it('handles email transport failure gracefully without losing the application', async () => {
-    const failingTransport = nodemailer.createTransport({
-      name: 'failing',
-      version: '1.0.0',
-      send(_mail, callback) {
-        callback(new Error('SMTP connection timed out'), null as never);
-      },
-    });
-    setEmailTransporterForTests(failingTransport);
-
-    const res = await request(app)
-      .post('/api/registrations')
-      .send({
-        fullName: 'Vikram Singh',
-        email: 'vikram@iitm.ac.in',
-        phone: '9812345678',
-        city: 'Chennai',
-        collegeName: 'IIT Madras',
-        courseDegree: 'B.Tech Aerospace',
-        yearOfStudy: 'Third Year',
-        agreedToTerms: true,
-        consentedToDataProcessing: true,
-      })
-      .expect(201);
-
-    expect(res.body.data.applicationId).toMatch(/^APP-/);
-    expect(res.body.data.confirmationEmailSent).toBe(false);
-
-    const stored = await Application.findOne({
-      applicationId: res.body.data.applicationId,
-    }).lean();
-    expect(stored).toBeTruthy();
-    expect(stored?.confirmationEmailSent).toBe(false);
-    expect(stored?.lastEmailError).toContain('SMTP connection timed out');
   });
 });

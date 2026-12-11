@@ -16,6 +16,9 @@ const publicRoutes_1 = __importDefault(require("./routes/publicRoutes"));
 const registrationRoutes_1 = __importDefault(require("./routes/registrationRoutes"));
 const errors_1 = require("./utils/errors");
 const sanitize_1 = require("./utils/sanitize");
+function normalizeOrigin(origin) {
+    return origin.trim().replace(/\/+$/, '');
+}
 function createApp() {
     const app = (0, express_1.default)();
     app.set('trust proxy', 1);
@@ -28,7 +31,7 @@ function createApp() {
                 callback(null, true);
                 return;
             }
-            if (env_1.env.corsOrigins.includes(origin)) {
+            if (env_1.env.corsOrigins.includes(normalizeOrigin(origin))) {
                 callback(null, true);
                 return;
             }
@@ -43,6 +46,15 @@ function createApp() {
     app.use((0, cookie_parser_1.default)());
     app.use(sanitize_1.sanitizeRequestMiddleware);
     app.use('/api', rateLimiters_1.generalApiLimiter);
+    app.get('/', (_req, res) => {
+        res.json({
+            success: true,
+            data: {
+                service: 'campus-ambassador-api',
+                status: 'ok',
+            },
+        });
+    });
     app.get('/api/health', (_req, res) => {
         res.json({
             success: true,

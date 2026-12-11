@@ -13,10 +13,6 @@ import { AuditLog } from '../models/AuditLog';
 import { EventConfig } from '../models/EventConfig';
 import { recordAuditLog } from '../services/auditService';
 import {
-  sendAmbassadorApprovalEmail,
-  sendApplicationRejectionEmail,
-} from '../services/emailService';
-import {
   generateHighResQrPng,
   generateQrPreviewData,
   generateQrSvg,
@@ -255,7 +251,6 @@ router.post(
         );
       }
 
-      const config = await EventConfig.findOne({ configKey: 'primary' }).select('eventName');
       const { ambassadorId, referralCode } = await generateUniqueAmbassadorCredentials();
       const referralLink = `${env.publicAppUrl}/register?ref=${referralCode}`;
 
@@ -269,20 +264,7 @@ router.post(
       if (reviewNote !== undefined) {
         application.reviewNote = reviewNote;
       }
-
-      const emailResult = await sendAmbassadorApprovalEmail({
-        to: application.email,
-        fullName: application.fullName,
-        eventName: config?.eventName || 'Meridian Summit 2026',
-        ambassadorId,
-        referralCode,
-        referralLink,
-      });
-
-      application.approvalEmailSent = emailResult.sent;
-      if (!emailResult.sent && emailResult.error) {
-        application.lastEmailError = emailResult.error.slice(0, 380);
-      }
+      application.approvalEmailSent = false;
 
       await application.save();
 
@@ -297,7 +279,6 @@ router.post(
         details: {
           ambassadorId,
           referralCode,
-          approvalEmailSent: emailResult.sent,
         },
       });
 
@@ -305,7 +286,7 @@ router.post(
         success: true,
         data: {
           application,
-          approvalEmailSent: emailResult.sent,
+          approvalEmailSent: false,
         },
       });
     } catch (err) {
@@ -334,24 +315,11 @@ router.post(
         );
       }
 
-      const config = await EventConfig.findOne({ configKey: 'primary' }).select('eventName');
-
       application.status = 'Rejected';
       application.rejectedAt = new Date();
       application.reviewedBy = new Types.ObjectId(req.admin!.id);
       if (reviewNote !== undefined) {
         application.reviewNote = reviewNote;
-      }
-
-      const emailResult = await sendApplicationRejectionEmail({
-        to: application.email,
-        fullName: application.fullName,
-        eventName: config?.eventName || 'Meridian Summit 2026',
-        applicationId: application.applicationId,
-      });
-
-      if (!emailResult.sent && emailResult.error) {
-        application.lastEmailError = emailResult.error.slice(0, 380);
       }
 
       await application.save();
@@ -371,7 +339,7 @@ router.post(
         success: true,
         data: {
           application,
-          rejectionEmailSent: emailResult.sent,
+          rejectionEmailSent: false,
         },
       });
     } catch (err) {
