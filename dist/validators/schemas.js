@@ -19,19 +19,7 @@ const linkedinUrlSchema = zod_1.z
     .trim()
     .max(300, 'LinkedIn URL must be 300 characters or fewer')
     .optional()
-    .or(zod_1.z.literal(''))
-    .refine((val) => {
-    if (!val)
-        return true;
-    try {
-        const parsed = new URL(val);
-        return ((parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
-            parsed.hostname.toLowerCase().includes('linkedin.com'));
-    }
-    catch {
-        return false;
-    }
-}, 'Please enter a valid LinkedIn profile URL (e.g. https://www.linkedin.com/in/username)');
+    .or(zod_1.z.literal(''));
 exports.registrationInputSchema = zod_1.z
     .object({
     fullName: zod_1.z
@@ -44,17 +32,11 @@ exports.registrationInputSchema = zod_1.z
         .trim()
         .toLowerCase()
         .max(180, 'Email address must be 180 characters or fewer')
-        .refine((val) => !val || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val), 'Please enter a valid email address')
         .optional(),
     phone: zod_1.z
         .string()
         .transform(sanitize_1.sanitizeString)
-        .refine((val) => {
-        if (!val)
-            return true;
-        const digits = (0, sanitize_1.normalizePhone)(val);
-        return digits.length >= 10 && digits.length <= 15;
-    }, 'Please enter a valid phone or WhatsApp number (10 to 15 digits)')
+        .pipe(zod_1.z.string().max(30, 'Phone number must be 30 characters or fewer'))
         .optional(),
     city: zod_1.z
         .string()

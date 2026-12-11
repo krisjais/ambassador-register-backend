@@ -67,6 +67,12 @@ router.post('/', rateLimiters_1.registrationLimiter, async (req, res, next) => {
                     if (!(url.protocol === 'https:' || url.protocol === 'http:')) {
                         fieldErrors[field.key] = ['Please enter a valid URL starting with https://'];
                     }
+                    else if (field.key === 'linkedinUrl' &&
+                        !url.hostname.toLowerCase().includes('linkedin.com')) {
+                        fieldErrors[field.key] = [
+                            'Please enter a valid LinkedIn profile URL (e.g. https://www.linkedin.com/in/username)',
+                        ];
+                    }
                 }
                 catch {
                     fieldErrors[field.key] = ['Please enter a valid URL starting with https://'];

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { FORM_FIELD_TYPES } from '../models/EventConfig';
-import { normalizePhone, sanitizeRichText, sanitizeString } from '../utils/sanitize';
+import { sanitizeRichText, sanitizeString } from '../utils/sanitize';
 
 export const FORBIDDEN_REGISTRATION_FIELDS = [
   'previousAmbassadorExperience',
@@ -18,19 +18,7 @@ const linkedinUrlSchema = z
   .trim()
   .max(300, 'LinkedIn URL must be 300 characters or fewer')
   .optional()
-  .or(z.literal(''))
-  .refine((val) => {
-    if (!val) return true;
-    try {
-      const parsed = new URL(val);
-      return (
-        (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
-        parsed.hostname.toLowerCase().includes('linkedin.com')
-      );
-    } catch {
-      return false;
-    }
-  }, 'Please enter a valid LinkedIn profile URL (e.g. https://www.linkedin.com/in/username)');
+  .or(z.literal(''));
 
 export const registrationInputSchema = z
   .object({
@@ -44,16 +32,11 @@ export const registrationInputSchema = z
       .trim()
       .toLowerCase()
       .max(180, 'Email address must be 180 characters or fewer')
-      .refine((val) => !val || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val), 'Please enter a valid email address')
       .optional(),
     phone: z
       .string()
       .transform(sanitizeString)
-      .refine((val) => {
-        if (!val) return true;
-        const digits = normalizePhone(val);
-        return digits.length >= 10 && digits.length <= 15;
-      }, 'Please enter a valid phone or WhatsApp number (10 to 15 digits)')
+      .pipe(z.string().max(30, 'Phone number must be 30 characters or fewer'))
       .optional(),
     city: z
       .string()
